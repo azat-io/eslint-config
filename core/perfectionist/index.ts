@@ -81,7 +81,13 @@ export async function perfectionist(
       /**
        * Enforce sorted exports.
        */
-      'perfectionist/sort-exports': ['error'],
+      'perfectionist/sort-exports': [
+        'error',
+        {
+          groups: ['type-export', 'value-export'],
+          newlinesBetween: 1,
+        },
+      ],
       /**
        * Enforce sorted heritage clauses.
        */
