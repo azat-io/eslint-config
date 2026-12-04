@@ -5,6 +5,7 @@ import noRepeatedArraySearch from './no-repeated-array-search'
 import filenameMatchesExport from './filename-matches-export'
 import noAccumulatingSpread from './no-accumulating-spread'
 import preferJsdocComments from './prefer-jsdoc-comments'
+import noRegexpInLoop from './no-regexp-in-loop'
 import { version, name } from '../package.json'
 
 /**
@@ -18,6 +19,7 @@ export default {
     'filename-matches-export': filenameMatchesExport,
     'no-accumulating-spread': noAccumulatingSpread,
     'prefer-jsdoc-comments': preferJsdocComments,
+    'no-regexp-in-loop': noRegexpInLoop,
   },
   meta: {
     namespace: 'azat-io',

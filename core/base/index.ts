@@ -803,6 +803,11 @@ export function base(config: ConfigOptions): Linter.Config {
       'azat-io/no-accumulating-spread': 'error',
 
       /**
+       * Disallow recreating reusable regular expressions inside loops.
+       */
+      'azat-io/no-regexp-in-loop': 'error',
+
+      /**
        * Disallow repeatedly searching the same external array inside a loop.
        */
       'azat-io/no-repeated-array-search': 'error',

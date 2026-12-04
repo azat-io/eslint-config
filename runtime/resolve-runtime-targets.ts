@@ -781,7 +781,8 @@ function resolveBrowsers(context: {
     queries = [explicit].flat()
   }
 
-  if (queries.some(query => /\bcurrent\s+node\b/iu.test(query))) {
+  let currentNodePattern = /\bcurrent\s+node\b/iu
+  if (queries.some(query => currentNodePattern.test(query))) {
     result.warnings.push(
       `${origin}: "current node" depends on the Node.js that runs ESLint`,
     )

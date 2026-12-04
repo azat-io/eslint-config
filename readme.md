@@ -202,6 +202,8 @@ project gets them, except `test-describe-matches-subject`, which comes with the
   — require the filename to match the main export of a module.
 - [no-accumulating-spread](https://github.com/azat-io/eslint-config/blob/main/rules/docs/no-accumulating-spread.md)
   — disallow repeatedly copying a growing accumulator with spread.
+- [no-regexp-in-loop](https://github.com/azat-io/eslint-config/blob/main/rules/docs/no-regexp-in-loop.md)
+  — disallow recreating reusable regular expressions inside loops.
 - [no-repeated-array-search](https://github.com/azat-io/eslint-config/blob/main/rules/docs/no-repeated-array-search.md)
   — disallow repeatedly searching the same external array inside a loop.
 - [prefer-jsdoc-comments](https://github.com/azat-io/eslint-config/blob/main/rules/docs/prefer-jsdoc-comments.md)

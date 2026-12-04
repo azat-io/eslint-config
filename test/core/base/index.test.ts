@@ -241,6 +241,11 @@ describe('base', () => {
     )
   })
 
+  it('disallows repeated regular expression creation in every configuration', () => {
+    expect(base(options()).rules?.['azat-io/no-regexp-in-loop']).toBe('error')
+    expect(base(allOptions).rules?.['azat-io/no-regexp-in-loop']).toBe('error')
+  })
+
   it('disallows repeated array searches in every configuration', () => {
     expect(base(options()).rules?.['azat-io/no-repeated-array-search']).toBe(
       'error',
