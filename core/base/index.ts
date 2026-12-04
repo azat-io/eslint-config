@@ -803,6 +803,11 @@ export function base(config: ConfigOptions): Linter.Config {
       'azat-io/no-accumulating-spread': 'error',
 
       /**
+       * Disallow repeatedly searching the same external array inside a loop.
+       */
+      'azat-io/no-repeated-array-search': 'error',
+
+      /**
        * Require JSDoc comments instead of line comments. Directives for tools,
        * such as `eslint-disable-next-line` and `@ts-expect-error`, stay line
        * comments.

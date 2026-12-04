@@ -241,6 +241,15 @@ describe('base', () => {
     )
   })
 
+  it('disallows repeated array searches in every configuration', () => {
+    expect(base(options()).rules?.['azat-io/no-repeated-array-search']).toBe(
+      'error',
+    )
+    expect(base(allOptions).rules?.['azat-io/no-repeated-array-search']).toBe(
+      'error',
+    )
+  })
+
   it('keeps globals, plugins and settings independent of the flags', () => {
     let defaultConfig = base(options())
     let fullConfig = base(allOptions)
