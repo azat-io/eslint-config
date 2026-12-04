@@ -108,15 +108,8 @@ export default async ({
     files: runtimeConfig.files ?? baseConfig.files,
   }))
 
-  let plugins = configs.reduce<Record<string, ESLint.Plugin>>(
-    (accumulator, current) =>
-      current.plugins ?
-        {
-          ...accumulator,
-          ...current.plugins,
-        }
-      : accumulator,
-    {},
+  let plugins: Record<string, ESLint.Plugin> = Object.fromEntries(
+    configs.flatMap(current => Object.entries(current.plugins ?? {})),
   )
 
   function prepareExtends(

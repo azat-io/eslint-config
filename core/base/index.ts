@@ -798,6 +798,11 @@ export function base(config: ConfigOptions): Linter.Config {
       ],
 
       /**
+       * Disallow copying a growing accumulator with spread on every iteration.
+       */
+      'azat-io/no-accumulating-spread': 'error',
+
+      /**
        * Require JSDoc comments instead of line comments. Directives for tools,
        * such as `eslint-disable-next-line` and `@ts-expect-error`, stay line
        * comments.

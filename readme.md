@@ -200,6 +200,8 @@ project gets them, except `test-describe-matches-subject`, which comes with the
 
 - [filename-matches-export](https://github.com/azat-io/eslint-config/blob/main/rules/docs/filename-matches-export.md)
   — require the filename to match the main export of a module.
+- [no-accumulating-spread](https://github.com/azat-io/eslint-config/blob/main/rules/docs/no-accumulating-spread.md)
+  — disallow repeatedly copying a growing accumulator with spread.
 - [prefer-jsdoc-comments](https://github.com/azat-io/eslint-config/blob/main/rules/docs/prefer-jsdoc-comments.md)
   — require JSDoc comments instead of line comments.
 - [test-describe-matches-subject](https://github.com/azat-io/eslint-config/blob/main/rules/docs/test-describe-matches-subject.md)

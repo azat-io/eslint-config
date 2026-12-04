@@ -232,6 +232,15 @@ describe('base', () => {
     expect(base(allOptions).plugins?.['azat-io']).toBe(azatIoPlugin)
   })
 
+  it('disallows accumulating spread in every configuration', () => {
+    expect(base(options()).rules?.['azat-io/no-accumulating-spread']).toBe(
+      'error',
+    )
+    expect(base(allOptions).rules?.['azat-io/no-accumulating-spread']).toBe(
+      'error',
+    )
+  })
+
   it('keeps globals, plugins and settings independent of the flags', () => {
     let defaultConfig = base(options())
     let fullConfig = base(allOptions)

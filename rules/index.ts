@@ -2,6 +2,7 @@ import type { ESLint } from 'eslint'
 
 import testDescribeMatchesSubject from './test-describe-matches-subject'
 import filenameMatchesExport from './filename-matches-export'
+import noAccumulatingSpread from './no-accumulating-spread'
 import preferJsdocComments from './prefer-jsdoc-comments'
 import { version, name } from '../package.json'
 
@@ -13,6 +14,7 @@ export default {
   rules: {
     'test-describe-matches-subject': testDescribeMatchesSubject,
     'filename-matches-export': filenameMatchesExport,
+    'no-accumulating-spread': noAccumulatingSpread,
     'prefer-jsdoc-comments': preferJsdocComments,
   },
   meta: {
