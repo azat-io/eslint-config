@@ -198,6 +198,10 @@ export async function vue(config: ConfigOptions): Promise<Linter.Config> {
        */
       'vue/no-deprecated-html-element-is': 'error',
       /**
+       * Disallow using deprecated HTML elements.
+       */
+      'vue/no-deprecated-html-elements': 'error',
+      /**
        * Disallow using deprecated `inline-template` attribute (in Vue.js
        * 3.0.0+).
        */
