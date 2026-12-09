@@ -1,7 +1,7 @@
 import type { Linter } from 'eslint'
 
+import { describe, assert, expect, it, vi } from 'vitest'
 import { writeFileSync, mkdtempSync } from 'node:fs'
-import { describe, expect, it, vi } from 'vitest'
 import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { ESLint } from 'eslint'
@@ -181,12 +181,14 @@ describe('index', () => {
       overrideConfig: configs,
       cwd: root,
     })
-    let javascript = (await eslint.calculateConfigForFile(
+    let javascript = await eslint.calculateConfigForFile(
       path.join(root, 'index.js'),
-    )) as Linter.Config
-    let packageJson = (await eslint.calculateConfigForFile(
+    )
+    let packageJson = await eslint.calculateConfigForFile(
       path.join(root, 'package.json'),
-    )) as Linter.Config
+    )
+    assert.isDefined(javascript)
+    assert.isDefined(packageJson)
     expect(javascript.rules?.['unicorn/prefer-set-methods']).toStrictEqual([1])
     expect(packageJson.settings ?? {}).not.toHaveProperty('azat-io/runtime')
     expect(packageJson.rules).not.toHaveProperty('unicorn/prefer-at')

@@ -32,7 +32,8 @@ interface TestFile {
   segments: string[]
 
   /**
-   * Extension of the test file.
+   * Suffix including the leading dot, tried first when locating the module
+   * under test.
    */
   extension: string
 }
