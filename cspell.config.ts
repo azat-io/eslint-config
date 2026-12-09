@@ -20,6 +20,7 @@ export default defineConfig({
     'nanostores',
     'nonconstructor',
     'nonoctal',
+    'nonportable',
     'nums',
     'nuxt',
     'opengraph',

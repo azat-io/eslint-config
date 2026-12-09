@@ -62,6 +62,10 @@ export function packageJson(_config: ConfigOptions): Linter.Config {
        */
       'package-json/no-local-dependencies': 'error',
       /**
+       * Reports individual scripts that likely won't work on all platforms.
+       */
+      'package-json/no-nonportable-scripts': 'error',
+      /**
        * Checks that the `files` property of a `package.json` doesn't contain
        * any redundant or unnecessary file entries.
        */
