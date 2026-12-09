@@ -1,5 +1,30 @@
 # Changelog
 
+## v2.107.0
+
+[compare changes](https://github.com/azat-io/eslint-config/compare/v2.106.0...v2.107.0)
+
+### 🚀 Features
+
+- Improve exports sorting
+  ([1b535ff](https://github.com/azat-io/eslint-config/commit/1b535ff))
+- Add no-accumulating-spread rule
+  ([ae686a6](https://github.com/azat-io/eslint-config/commit/ae686a6))
+- Add no-repeated-array-search rule
+  ([cd7a620](https://github.com/azat-io/eslint-config/commit/cd7a620))
+- Add no-regexp-in-loop rule
+  ([7cb7730](https://github.com/azat-io/eslint-config/commit/7cb7730))
+- Update eslint plugins
+  ([4308469](https://github.com/azat-io/eslint-config/commit/4308469))
+- **package-json:** Add no-nonportable-scripts rule
+  ([27fb511](https://github.com/azat-io/eslint-config/commit/27fb511))
+- **vue:** Add no-deprecated-html-elements rule
+  ([2c52795](https://github.com/azat-io/eslint-config/commit/2c52795))
+
+### ❤️ Contributors
+
+- Azat S. ([@azat-io](https://github.com/azat-io))
+
 ## v2.106.0
 
 [compare changes](https://github.com/azat-io/eslint-config/compare/v2.105.0...v2.106.0)
