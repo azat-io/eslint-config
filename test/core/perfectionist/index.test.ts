@@ -121,6 +121,7 @@ describe('perfectionist', () => {
     let config = await perfectionist(options())
     let everyOption = await perfectionist(enabled)
     let rules = Object.keys(config.rules ?? {})
+    let prefix = /^perfectionist\//u
 
     expect(rules.length).toBeGreaterThan(0)
     expect(
@@ -128,7 +129,7 @@ describe('perfectionist', () => {
         rule =>
           !Object.hasOwn(
             perfectionistPlugin.rules ?? {},
-            rule.replace(/^perfectionist\//u, ''),
+            rule.replace(prefix, ''),
           ),
       ),
     ).toStrictEqual([])

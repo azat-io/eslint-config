@@ -77,13 +77,14 @@ describe('qwik', () => {
     let config = await qwik(options())
     let everyOption = await qwik(enabled)
     let rules = Object.keys(config.rules ?? {})
+    let prefix = /^qwik\//u
 
     expect(config.plugins).toStrictEqual({ qwik: qwikPlugin })
     expect(rules.length).toBeGreaterThan(0)
     expect(
       rules.filter(
         rule =>
-          !Object.hasOwn(qwikPlugin.rules ?? {}, rule.replace(/^qwik\//u, '')),
+          !Object.hasOwn(qwikPlugin.rules ?? {}, rule.replace(prefix, '')),
       ),
     ).toStrictEqual([])
     expect(everyOption.plugins).toStrictEqual(config.plugins)

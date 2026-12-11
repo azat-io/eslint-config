@@ -843,6 +843,8 @@ function resolvePinnedQueries(
 
     let result = new Set<string>()
     let nodes = browserslist.parse(nestedQueries) as ParsedQuery[]
+    let negationPattern = /^not /iu
+    let configStatsPattern = /\s+in\s+\S+\s+stats$/iu
     for (let [index, query] of nodes.entries()) {
       if (index === 0 && query.not) {
         throw new Error(
@@ -857,7 +859,7 @@ function resolvePinnedQueries(
           readBrowserslistConfig(options.path, options.env)?.queries ??
           browserslist.defaults
       }
-      let text = query.query.replace(/^not /iu, '')
+      let text = query.query.replace(negationPattern, '')
       if (
         query.type === 'popularity_in_config_stats' ||
         query.type === 'cover_config'
@@ -868,7 +870,7 @@ function resolvePinnedQueries(
             query.config!,
             browserslist.data,
           ) ?? stats
-        text = text.replace(/\s+in\s+\S+\s+stats$/iu, ' in my stats')
+        text = text.replace(configStatsPattern, ' in my stats')
       }
       let selected =
         nested === undefined ?
@@ -1393,6 +1395,7 @@ function findPackageJson(
   directory: string,
 ): { value: unknown; file: string } | undefined {
   let current = directory
+  let byteOrderMarkPattern = /^\u{FEFF}/u
 
   for (;;) {
     let file = path.join(current, 'package.json')
@@ -1409,7 +1412,7 @@ function findPackageJson(
     if (text !== undefined) {
       try {
         return {
-          value: JSON.parse(text.replace(/^\u{FEFF}/u, '')) as unknown,
+          value: JSON.parse(text.replace(byteOrderMarkPattern, '')) as unknown,
           file,
         }
       } catch (error) {

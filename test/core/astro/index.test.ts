@@ -99,12 +99,12 @@ describe('astro', () => {
     let config = await astro(options())
     let everyOption = await astro(enabled)
     let rules = Object.keys(config.rules ?? {})
+    let prefix = /^astro\//u
 
     expect(rules.length).toBeGreaterThan(0)
     expect(
       rules.filter(
-        rule =>
-          !Object.hasOwn(astroPlugin.rules, rule.replace(/^astro\//u, '')),
+        rule => !Object.hasOwn(astroPlugin.rules, rule.replace(prefix, '')),
       ),
     ).toStrictEqual([])
     expect(everyOption.rules).toStrictEqual(config.rules)

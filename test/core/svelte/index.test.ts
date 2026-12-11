@@ -104,6 +104,8 @@ describe('svelte', () => {
     let config = await svelte(options())
     let everyOption = await svelte(enabled)
     let rules = Object.keys(config.rules ?? {})
+    let unicornPrefix = /^unicorn\//u
+    let sveltePrefix = /^svelte\//u
 
     expect(rules.length).toBeGreaterThan(0)
     expect(
@@ -111,9 +113,9 @@ describe('svelte', () => {
         rule.startsWith('unicorn/') ?
           !Object.hasOwn(
             unicornPlugin.rules ?? {},
-            rule.replace(/^unicorn\//u, ''),
+            rule.replace(unicornPrefix, ''),
           )
-        : !Object.hasOwn(sveltePlugin.rules, rule.replace(/^svelte\//u, '')),
+        : !Object.hasOwn(sveltePlugin.rules, rule.replace(sveltePrefix, '')),
       ),
     ).toStrictEqual([])
     expect(everyOption.rules).toStrictEqual(config.rules)

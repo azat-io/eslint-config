@@ -118,12 +118,13 @@ describe('node', () => {
   it('enables the same valid plugin rules for every option', async () => {
     let config = await node(options())
     let rules = Object.keys(config.rules ?? {})
+    let prefix = /^node\//u
 
     expect(rules.length).toBeGreaterThan(0)
     expect(
       rules.filter(
         rule =>
-          !Object.hasOwn(nodePlugin.rules ?? {}, rule.replace(/^node\//u, '')),
+          !Object.hasOwn(nodePlugin.rules ?? {}, rule.replace(prefix, '')),
       ),
     ).toStrictEqual([])
     expect((await node(enabled)).rules).toStrictEqual(config.rules)

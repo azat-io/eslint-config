@@ -1,6 +1,8 @@
 import { createRuleTester } from 'eslint-vitest-rule-tester'
 import typescriptEslint from 'typescript-eslint'
 import { describe, it } from 'vitest'
+import path from 'node:path'
+import ts from 'typescript'
 import dedent from 'dedent'
 
 import rule from '../../rules/no-regexp-in-loop'
@@ -632,7 +634,155 @@ describe('no-regexp-in-loop', () => {
       'a union receiver annotation',
       'function run(text: string | Custom) { for (let value of values) text.match(/word/); }',
     ],
+    [
+      'iteration over an array literal with a const assertion',
+      'for (let file of [main, fallback] as const) /node_modules/u.test(file);',
+    ],
   ])('ignores %s', async (_name, code) => {
     await typescript.valid({ filename: 'example.ts', code })
   })
+
+  it.each([
+    [
+      'a callback over an array literal',
+      '[main, fallback].some(file => !/node_modules/u.test(file));',
+    ],
+    [
+      'a for-of over an array literal',
+      'for (let file of [main, fallback]) /node_modules/u.test(file);',
+    ],
+    [
+      'an unchanged binding of an array literal',
+      'const files = [main, fallback]; for (let file of files) /node_modules/u.test(file);',
+    ],
+  ])('ignores bounded iteration in %s', async (_name, code) => {
+    await valid({ filename: 'example.js', code })
+  })
+
+  it.each([
+    [
+      'a callback over an array literal inside a loop',
+      'for (let config of configs) [config.main, config.fallback].some(file => /node_modules/u.test(file));',
+    ],
+    [
+      'a for-of over an array literal inside a loop',
+      'for (let config of configs) { for (let file of [config.main, config.fallback]) /node_modules/u.test(file); }',
+    ],
+    [
+      'an array literal with a spread',
+      '[main, ...fallbacks].some(file => /node_modules/u.test(file));',
+    ],
+    [
+      'a reassigned binding of an array literal',
+      'let files = [main, fallback]; files = more; for (let file of files) /node_modules/u.test(file);',
+    ],
+  ])('reports iteration in %s', async (_name, code) => {
+    await invalid({
+      errors: [{ messageId: 'regexpInLoop' }],
+      filename: 'example.js',
+      output: null,
+      code,
+    })
+  })
+
+  it.each([
+    [
+      'an optional string member',
+      'interface TextNode { value?: string } function run(nodes: TextNode[]) { for (let node of nodes) node.value?.replace(/word/u, ""); }',
+    ],
+    [
+      'a call returning a string',
+      'declare function toPosix(path: string): string; function run(patterns: string[]) { return patterns.map(pattern => toPosix(pattern).replace(/word/u, "")); }',
+    ],
+    [
+      'a union of string literals',
+      'function run(kind: "first" | "second", values: string[]) { for (let value of values) kind.split(/word/u); }',
+    ],
+    [
+      'a branded string',
+      'type Path = string & { brand: "path" }; function run(file: Path, values: string[]) { for (let value of values) file.split(/word/u); }',
+    ],
+    [
+      'a constrained generic string',
+      'function run<Text extends string>(text: Text, values: string[]) { for (let value of values) text.match(/word/u); }',
+    ],
+  ])('reports a receiver typed as %s', async (_name, source) => {
+    await typescript.invalid({
+      errors: [{ messageId: 'regexpInLoop' }],
+      ...createTypedCase(source),
+      output: null,
+    })
+  })
+
+  it.each([
+    [
+      'an any receiver',
+      'function run(text: any, values: string[]) { for (let value of values) text.match(/word/u); }',
+    ],
+    [
+      'a union with another type',
+      'function run(text: string | number, values: string[]) { for (let value of values) text.match(/word/u); }',
+    ],
+    [
+      'an asserted receiver of an unknown type',
+      'function run(text: unknown, values: string[]) { for (let value of values) (text as string).match(/word/u); }',
+    ],
+    [
+      'a custom receiver type',
+      'interface Builder { replace(pattern: RegExp, value: string): Builder } function run(builder: Builder, values: string[]) { for (let value of values) builder.replace(/word/u, value); }',
+    ],
+    [
+      'an unconstrained generic receiver',
+      'function run<Text>(text: Text, values: string[]) { for (let value of values) text.match(/word/u); }',
+    ],
+    [
+      'iteration over a tuple',
+      'function run(files: [string, string]) { return files.some(file => /node_modules/u.test(file)); }',
+    ],
+  ])('ignores %s with type information', async (_name, source) => {
+    await typescript.valid(createTypedCase(source))
+  })
 })
+
+function createTypedCase(source: string): {
+  languageOptions: { parserOptions: { programs: ts.Program[] } }
+  filename: string
+  code: string
+} {
+  let filename = path.resolve('regexp-in-loop-fixture.ts')
+  let code = dedent`
+    interface Array<T> {
+      length: number
+      [index: number]: T
+      some(predicate: (value: T) => unknown): boolean
+      map<Result>(callback: (value: T) => Result): Result[]
+    }
+    interface String {
+      replace(pattern: RegExp, replacement: string): string
+      match(pattern: RegExp): string[] | null
+      split(separator: RegExp): string[]
+    }
+    interface RegExp {
+      test(value: string): boolean
+    }
+    ${source}
+  `
+  let options = {
+    target: ts.ScriptTarget.ESNext,
+    noEmit: true,
+    strict: true,
+    noLib: true,
+    types: [],
+  }
+  let host = ts.createCompilerHost(options)
+  host.getSourceFile = file =>
+    file === filename ?
+      ts.createSourceFile(filename, code, ts.ScriptTarget.ESNext, true)
+    : undefined
+  let program = ts.createProgram([filename], options, host)
+  return {
+    languageOptions: { parserOptions: { programs: [program] } },
+    filename,
+    code,
+  }
+}

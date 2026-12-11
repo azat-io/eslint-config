@@ -1,3 +1,9 @@
+import type {
+  Node as TypeScriptNode,
+  TypeChecker,
+  Program,
+  Type,
+} from 'typescript'
 import type { TSESTree } from '@typescript-eslint/types'
 import type { Scope, Rule } from 'eslint'
 
@@ -11,6 +17,16 @@ type Repetition =
   | TSESTree.WhileStatement
   | TSESTree.ForStatement
   | FunctionNode
+
+/**
+ * The subset of parser services used without requesting a TypeScript program.
+ */
+interface TypeServices {
+  esTreeNodeToTSNodeMap?: {
+    get(node: TSESTree.Node): TypeScriptNode | undefined
+  }
+  program?: Program | null
+}
 
 /**
  * Functions whose bodies have an independent execution lifetime.
@@ -52,6 +68,9 @@ let stringMethods = new Set([
 
 let rule: Rule.RuleModule = {
   create: context => {
+    let services = context.sourceCode.parserServices as TypeServices
+    let checker = services.program?.getTypeChecker()
+
     /**
      * Resolves a reference without confusing shadowed names.
      *
@@ -193,6 +212,86 @@ let rule: Rule.RuleModule = {
     }
 
     /**
+     * Uses existing type information for receivers that syntax cannot prove. An
+     * assertion on the receiver itself is not trusted: the type of the asserted
+     * expression decides.
+     *
+     * @param node - Matching method receiver.
+     * @returns Whether the parser's checker types the receiver as a string.
+     */
+    function hasStringType(node: TSESTree.Node): boolean {
+      let typed = services.esTreeNodeToTSNodeMap?.get(unwrap(node))
+      return (
+        checker !== undefined &&
+        typed !== undefined &&
+        isStringType(checker.getTypeAtLocation(typed), checker)
+      )
+    }
+
+    /**
+     * Recognizes iteration over a fixed number of items: an array literal
+     * without spreads, in place or in an unchanged local binding, or a tuple
+     * known to the type checker.
+     *
+     * @param repetition - Loop or inline callback.
+     * @returns Whether the source text bounds its iterations.
+     */
+    function isBounded(repetition: Repetition): boolean {
+      let iterated = getIterated(repetition)
+      if (!iterated) {
+        return false
+      }
+      let source = unwrap(iterated)
+      let declaration =
+        source.type === 'Identifier' ? getInitializer(source) : null
+      let value = declaration?.init ? unwrap(declaration.init) : source
+      if (value.type === 'ArrayExpression') {
+        return value.elements.every(
+          element => element?.type !== 'SpreadElement',
+        )
+      }
+      let typed = services.esTreeNodeToTSNodeMap?.get(source)
+      return (
+        checker !== undefined &&
+        typed !== undefined &&
+        checker.isTupleType(
+          checker.getNonNullableType(checker.getTypeAtLocation(typed)),
+        )
+      )
+    }
+
+    /**
+     * Finds repeated execution without crossing independent or deferred bodies.
+     * Bounded iteration does not repeat a creation by itself, but its callbacks
+     * run in place, so an enclosing loop still repeats them.
+     *
+     * @param node - Creation whose execution region is needed.
+     * @returns Whether a containing loop or inline callback repeats the
+     *   creation.
+     */
+    function repeats(node: TSESTree.Node): boolean {
+      let ancestor: TSESTree.Node | undefined = node.parent
+      while (ancestor) {
+        let repetition = getRepetition(ancestor)
+        let bounded = repetition !== null && isBounded(repetition)
+        if (repetition && !bounded && isRepeated(node, repetition)) {
+          return true
+        }
+        if (
+          (!bounded && isFunction(ancestor)) ||
+          ((ancestor.type === 'PropertyDefinition' ||
+            ancestor.type === 'AccessorProperty') &&
+            !ancestor.static &&
+            getChild(node, ancestor) === ancestor.value)
+        ) {
+          return false
+        }
+        ancestor = ancestor.parent
+      }
+      return false
+    }
+
+    /**
      * Reads effective flags only for fully known regular expression creations.
      *
      * @param node - Literal or direct constructor expression.
@@ -252,7 +351,9 @@ let rule: Rule.RuleModule = {
       }
       let method = getProperty(callee)
       return (
-        method !== null && stringMethods.has(method) && isString(callee.object)
+        method !== null &&
+        stringMethods.has(method) &&
+        (isString(callee.object) || hasStringType(callee.object))
       )
     }
 
@@ -330,62 +431,26 @@ let rule: Rule.RuleModule = {
 export default rule
 
 /**
- * Recognizes loops and inline callbacks by method syntax alone. Custom methods
- * with these names are assumed to share their standard iteration behavior.
+ * Reads strings, string literals, their unions and intersections, and generic
+ * strings from existing type information.
  *
- * @param node - Possible repeated execution boundary.
- * @returns A loop or recognized callback, if present.
+ * @param type - Type already known to the parser's checker.
+ * @param checker - Existing type checker.
+ * @returns Whether every value of the type is a primitive string.
  */
-function getRepetition(node: TSESTree.Node): Repetition | null {
-  switch (node.type) {
-    case 'DoWhileStatement':
-    case 'ForInStatement':
-    case 'ForOfStatement':
-    case 'WhileStatement':
-    case 'ForStatement':
-      return node
-    default: {
-      if (!isFunction(node) || node.generator) {
-        return null
-      }
-      let argument = getWrapped(node)
-      let call = argument.parent
-      if (call?.type !== 'CallExpression' || call.arguments[0] !== argument) {
-        return null
-      }
-      let callee = unwrap(call.callee)
-      let method =
-        callee.type === 'MemberExpression' ? getProperty(callee) : null
-      return method !== null && iterationMethods.has(method) ? node : null
-    }
+function isStringType(type: Type, checker: TypeChecker): boolean {
+  if (type.isTypeParameter()) {
+    let constraint = checker.getBaseConstraintOfType(type)
+    return constraint !== undefined && isStringType(constraint, checker)
   }
-}
-
-/**
- * Finds repeated execution without crossing independent or deferred bodies.
- *
- * @param node - Creation whose execution region is needed.
- * @returns Whether a containing loop or inline callback repeats the creation.
- */
-function repeats(node: TSESTree.Node): boolean {
-  let ancestor: TSESTree.Node | undefined = node.parent
-  while (ancestor) {
-    let repetition = getRepetition(ancestor)
-    if (repetition && isRepeated(node, repetition)) {
-      return true
-    }
-    if (
-      isFunction(ancestor) ||
-      ((ancestor.type === 'PropertyDefinition' ||
-        ancestor.type === 'AccessorProperty') &&
-        !ancestor.static &&
-        getChild(node, ancestor) === ancestor.value)
-    ) {
-      return false
-    }
-    ancestor = ancestor.parent
+  let value = checker.getNonNullableType(type)
+  if (value.isUnion()) {
+    return value.types.every(part => isStringType(part, checker))
   }
-  return false
+  if (value.isIntersection()) {
+    return value.types.some(part => isStringType(part, checker))
+  }
+  return value === checker.getStringType() || value.isStringLiteral()
 }
 
 /**
@@ -442,6 +507,31 @@ function isRepeated(node: TSESTree.Node, repetition: Repetition): boolean {
 }
 
 /**
+ * Finds the receiver of an iteration method by method syntax alone. Custom
+ * methods with these names are assumed to share their standard iteration
+ * behavior.
+ *
+ * @param node - Possible inline callback.
+ * @returns The iterated value, or no match for other functions.
+ */
+function getCallbackReceiver(node: FunctionNode): TSESTree.Node | null {
+  if (node.generator) {
+    return null
+  }
+  let argument = getWrapped(node)
+  let call = argument.parent
+  if (call?.type !== 'CallExpression' || call.arguments[0] !== argument) {
+    return null
+  }
+  let callee = unwrap(call.callee)
+  if (callee.type !== 'MemberExpression') {
+    return null
+  }
+  let method = getProperty(callee)
+  return method !== null && iterationMethods.has(method) ? callee.object : null
+}
+
+/**
  * Removes assertions and optional-chain wrappers that preserve a value.
  *
  * @param node - Possibly wrapped expression.
@@ -462,6 +552,25 @@ function unwrap(node: TSESTree.Node): TSESTree.Node {
 }
 
 /**
+ * Recognizes loops and inline iteration callbacks.
+ *
+ * @param node - Possible repeated execution boundary.
+ * @returns A loop or recognized callback, if present.
+ */
+function getRepetition(node: TSESTree.Node): Repetition | null {
+  switch (node.type) {
+    case 'DoWhileStatement':
+    case 'ForInStatement':
+    case 'ForOfStatement':
+    case 'WhileStatement':
+    case 'ForStatement':
+      return node
+    default:
+      return isFunction(node) && getCallbackReceiver(node) ? node : null
+  }
+}
+
+/**
  * Reads ordinary names and literal computed member keys.
  *
  * @param member - Member access to inspect.
@@ -477,6 +586,19 @@ function getProperty(member: TSESTree.MemberExpression): string | null {
     ) ?
       member.property.value
     : null
+}
+
+/**
+ * Finds the collection whose items a loop or callback iterates.
+ *
+ * @param repetition - Loop or recognized callback.
+ * @returns The iterated value, or no match for loops without one.
+ */
+function getIterated(repetition: Repetition): TSESTree.Node | null {
+  if (repetition.type === 'ForOfStatement') {
+    return repetition.right
+  }
+  return isFunction(repetition) ? getCallbackReceiver(repetition) : null
 }
 
 /**

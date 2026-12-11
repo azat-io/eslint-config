@@ -67,6 +67,11 @@ of `for...of` and `for...in`, and inline iteration callbacks such as `map`,
 ordinary `for` initializer and the source of `for...of` or `for...in` run once
 per loop entry. They can still repeat when enclosed by another loop.
 
+Iteration over a fixed number of items does not repeat a creation by itself:
+over an array literal without spreads, written in place or held by an unchanged
+local `let` or `const` binding, or over a tuple known to the type checker. Its
+`for...of` body and inline callbacks still repeat when an enclosing loop does.
+
 Independent functions, generator callbacks and deferred instance field
 initializers do not inherit the surrounding loop. A regular expression used
 before a subsequent array operation is not inside that operation's callback:
@@ -80,6 +85,9 @@ let matches = patterns.map(pattern => new RegExp(pattern).test(text))
 
 // Each returned object may need a separate identity.
 let expressions = items.map(() => /example/u)
+
+// Two known items, not an input-dependent loop.
+let local = [main, fallback].some(file => !/node_modules/u.test(file))
 ```
 
 ## Limitations
@@ -89,6 +97,13 @@ checking. String receivers are recognized from literals, template literals,
 stable initializers and direct `string` annotations. Unknown values are skipped.
 Bindings declared with `var` are skipped because their source order alone does
 not establish that initialization has occurred.
+
+When the parser already provides a TypeScript program, the rule also uses its
+type checker. A receiver typed as a string is recognized, such as
+`node.value?.replace(/\s+$/u, '')` or the result of a function returning
+`string`, and a tuple counts as bounded. An assertion on the receiver itself
+does not prove a string: the type of the asserted expression decides. The rule
+does not create a program or require type-aware linting.
 
 Iteration callbacks are recognized by method name. Custom methods with the same
 names are assumed to have the corresponding iteration behavior. Named callbacks

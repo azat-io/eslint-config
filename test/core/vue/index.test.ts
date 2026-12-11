@@ -101,11 +101,12 @@ describe('vue', () => {
     let config = await vue(options())
     let everyOption = await vue(enabled)
     let rules = Object.keys(config.rules ?? {})
+    let prefix = /^vue\//u
 
     expect(rules.length).toBeGreaterThan(0)
     expect(
       rules.filter(
-        rule => !Object.hasOwn(vuePlugin.rules, rule.replace(/^vue\//u, '')),
+        rule => !Object.hasOwn(vuePlugin.rules, rule.replace(prefix, '')),
       ),
     ).toStrictEqual([])
     expect(everyOption.rules).toStrictEqual(config.rules)

@@ -76,12 +76,13 @@ describe('a11y', () => {
     let everyOption = a11y(enabled)
     let pluginRules = config.plugins?.['jsx-a11y']?.rules ?? {}
     let rules = Object.keys(config.rules ?? {})
+    let prefix = /^jsx-a11y\//u
 
     expect(config.plugins).toStrictEqual({ 'jsx-a11y': jsxA11yPlugin })
     expect(rules.length).toBeGreaterThan(0)
     expect(
       rules.filter(
-        rule => !Object.hasOwn(pluginRules, rule.replace(/^jsx-a11y\//u, '')),
+        rule => !Object.hasOwn(pluginRules, rule.replace(prefix, '')),
       ),
     ).toStrictEqual([])
     expect(everyOption.plugins).toStrictEqual(config.plugins)
