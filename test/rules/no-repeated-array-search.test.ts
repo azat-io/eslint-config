@@ -81,6 +81,10 @@ describe('no-repeated-array-search', () => {
       'a search with a computed static method name',
       'for (let order of orders) users["find"](match);',
     ],
+    [
+      'a callback over a bounded array repeated by an outer loop',
+      'for (let order of orders) [1, 2].map(id => users.find(user => user.id === id));',
+    ],
   ])('reports a search in %s', async (_name, body, method = 'find') => {
     await invalid({
       errors: [{ messageId: 'repeatedArraySearch', data: { method } }],
@@ -179,6 +183,10 @@ describe('no-repeated-array-search', () => {
     [
       'a deferred nested function',
       'let users = [...source]; for (let order of orders) queue(() => users.find(match));',
+    ],
+    [
+      'a callback of a method that does not iterate',
+      'let users = [...source]; for (let order of orders) promise.then(() => users.find(match));',
     ],
     [
       'a deferred function declaration',
@@ -454,6 +462,320 @@ describe('no-repeated-array-search', () => {
     ],
   ])('skips %s with type information', async (_name, source) => {
     await typescript.valid(createTypedCase(source))
+  })
+
+  it.each([
+    [
+      'compares a destructured key with an outer callback parameter',
+      dedent`
+        function listTargets(tests: Test[], projects: Project[]) {
+          return tests.map(test => ({
+            project: projects.find(({ config }) => config.id === test.project)!,
+            file: test.path,
+          }))
+        }
+      `,
+      'find',
+    ],
+    [
+      'compares an item key with an outer callback parameter',
+      dedent`
+        let mutants = [...source]
+        let given = [...input]
+        given.map(prefix => mutants.find(mutant => mutant.id === prefix))
+      `,
+      'find',
+    ],
+    [
+      'compares a destructured parameter with a loop counter',
+      dedent`
+        let comments = [...source]
+        for (let offset = node.left.end; offset < operatorStart; offset++) {
+          let comment = comments.find(({ start }) => start === offset)
+          if (comment) {
+            offset = comment.end - 1
+          }
+        }
+      `,
+      'find',
+    ],
+    [
+      'compares a key computed from the item',
+      dedent`
+        let listed = [...source]
+        let mutants = [...input]
+        mutants.map(description =>
+          listed.filter(
+            mutant =>
+              [mutant.file, mutant.mutator, mutant.replacement].join(' | ') ===
+              description,
+          ),
+        )
+      `,
+      'filter',
+    ],
+    [
+      'has a key among conditions without the item',
+      dedent`
+        let skipped = [...source]
+        for (let candidate of skipped) {
+          let { category, by } = candidate
+          let twins = skipped.filter(
+            other =>
+              category === 'duplicate' &&
+              by?.id === null &&
+              other !== candidate &&
+              other.mutator === by.mutator &&
+              other.start === by.start,
+          )
+          consume(twins)
+        }
+      `,
+      'filter',
+    ],
+    [
+      'does not depend on the iteration',
+      dedent`
+        let users = [...source]
+        for (let order of orders) {
+          let active = users.filter(user => user.active && !isBlocked(user))
+          consume(order, active)
+        }
+      `,
+      'filter',
+    ],
+    [
+      'reads only a type declared in the loop',
+      'function run(users: User[], orders: Order[]) { for (let order of orders) { type Active = User; users.filter((user: Active) => user.active); } }',
+      'filter',
+    ],
+  ])('reports a predicate that %s', async (_name, code, method) => {
+    await typescript.invalid({
+      errors: [{ messageId: 'repeatedArraySearch', data: { method } }],
+      filename: 'example.ts',
+      output: null,
+      code,
+    })
+  })
+
+  it.each([
+    [
+      'compares a key with a destructured callback parameter',
+      dedent`
+        interface Project { name: string }
+        interface DryRunRequest { files: { project: string; file: string }[] }
+        function listTargets(request: DryRunRequest, projects: Project[]) {
+          return request.files.map(({ project, file }) => ({
+            project: projects.find(({ name }) => name === project)!,
+            file,
+          }))
+        }
+      `,
+      ['find'],
+    ],
+    [
+      'compares a key with a callback index, including a counted filter',
+      dedent`
+        interface Entry { mutator: number }
+        interface Report { mutators: { name: string }[]; skipped: Entry[] }
+        function indexReport(report: Report, mutants: Entry[]) {
+          return report.mutators.map((mutator, index) => ({
+            counts: countStatuses(mutants.filter(mutant => mutant.mutator === index)),
+            skipped: report.skipped.filter(entry => entry.mutator === index).length,
+          }))
+        }
+      `,
+      ['filter', 'filter'],
+    ],
+    [
+      'compares keys in nested loops and an optional chain',
+      dedent`
+        interface Facts { unit: number; test: string }
+        interface Unit { tests: { id: string }[] }
+        interface Plan { units: Unit[] }
+        interface Result { tries: Facts[]; inputs?: { unit: number }[] }
+        function applyResult(plan: Plan, result: Result) {
+          for (let [index, unit] of plan.units.entries()) {
+            let unitTries = result.tries.filter(facts => facts.unit === index)
+            let inputs = result.inputs?.find(entry => entry.unit === index)
+            for (let test of unit.tests) {
+              let tries = unitTries.filter(facts => facts.test === test.id)
+              record(tries, inputs)
+            }
+          }
+        }
+      `,
+      ['filter', 'find', 'filter'],
+    ],
+    [
+      'compares a key of an array member with a loop variable',
+      dedent`
+        interface BatchUnit { tests: { id: string }[] }
+        function getCost(unit: BatchUnit, running: string[]) {
+          let cost = 0
+          for (let id of running) {
+            let test = unit.tests.find(entry => entry.id === id)
+            cost += test === undefined ? 1 : 2
+          }
+          return cost
+        }
+      `,
+      ['find'],
+    ],
+  ])(
+    'reports a predicate that %s with type information',
+    async (_name, source, methods) => {
+      await typescript.invalid({
+        errors: methods.map(method => ({
+          messageId: 'repeatedArraySearch',
+          data: { method },
+        })),
+        ...createTypedCase(source),
+        output: null,
+      })
+    },
+  )
+
+  it.each([
+    [
+      'calls a function with a value of the iteration',
+      dedent`
+        function listRootForms(root: string, temporary: readonly string[]) {
+          let forms: string[] = listForms(root)
+          let translated = forms.flatMap(form => {
+            let holder = temporary.find(directory => createMatcher([directory])(form))
+            return holder === undefined ?
+                []
+              : temporary.map(other => other + form.slice(holder.length))
+          })
+          return [...new Set([...forms, ...translated])]
+        }
+      `,
+    ],
+    [
+      'matches a prefix',
+      dedent`
+        let mutants = [...source]
+        let given = [...input]
+        given.map(prefix => mutants.filter(mutant => mutant.id.startsWith(prefix)))
+      `,
+    ],
+    [
+      'joins alternatives with ||',
+      dedent`
+        let mutants = [...source]
+        for (let candidate of skipped) {
+          let { by } = candidate
+          let justifiers = mutants.filter(
+            mutant =>
+              !by ||
+              (by.id === null ?
+                mutant.mutator === by.mutator && mutant.start === by.start
+              : mutant.id === by.id),
+          )
+          consume(justifiers)
+        }
+      `,
+    ],
+    [
+      'checks membership in another array',
+      dedent`
+        let fileRules = [...source]
+        for (let program of programs) {
+          let rules = [
+            ...program.rules,
+            ...fileRules.filter(rule => !program.rules.includes(rule)),
+          ]
+          consume(rules)
+        }
+      `,
+    ],
+    [
+      'is wrapped in a type assertion',
+      'function run(users: User[], orders: Order[]) { for (let order of orders) users.filter(((user: User) => user.name.startsWith(order.prefix)) as Predicate); }',
+    ],
+  ])('allows a predicate that %s', async (_name, code) => {
+    await typescript.valid({ filename: 'example.ts', code })
+  })
+
+  it.each([
+    [
+      'returns a single expression from a block',
+      'for (let order of orders) users.filter(function (user) { return user.name.startsWith(order.prefix); });',
+    ],
+    [
+      'reads a counter updated by the loop',
+      'for (let index = 0; index < prefixes.length; index++) users.filter(user => user.name.startsWith(prefixes[index]));',
+    ],
+    [
+      'reads a binding reassigned in the loop',
+      'let node = head; while (node) { users.filter(user => user.name.startsWith(node.prefix)); node = node.next; }',
+    ],
+    [
+      'reads the iteration in a nested callback',
+      'for (let order of orders) users.filter(user => user.tags.some(tag => tag.startsWith(order.prefix)));',
+    ],
+    [
+      'compares a range',
+      'for (let order of orders) users.filter(user => user.age > order.minimumAge);',
+    ],
+    [
+      'excludes a value with an inequality',
+      'for (let order of orders) users.filter(user => user.id !== order.userId);',
+    ],
+    [
+      'compares two values of the item',
+      'for (let order of orders) users.filter(user => user.managerId === user.id && user.name.startsWith(order.prefix));',
+    ],
+    [
+      'compares values without the item',
+      'for (let order of orders) users.filter(user => order.kind === "name" && user.name.startsWith(order.prefix));',
+    ],
+    [
+      'compares the item with a constant',
+      'for (let order of orders) users.filter(user => user.kind === "file" && user.path.startsWith(order.directory));',
+    ],
+    [
+      'compares an item value chosen by the iteration',
+      'for (let order of orders) users.filter(user => user[order.field] === order.value);',
+    ],
+  ])('allows a predicate that %s', async (_name, body) => {
+    await valid({
+      code: `let users = [...source]; ${body}`,
+      filename: 'example.js',
+    })
+  })
+
+  it.each([
+    [
+      'has several statements',
+      'for (let order of orders) users.filter(user => { let name = user.name; return name.startsWith(order.prefix); });',
+      'filter',
+    ],
+    [
+      'reads only a value fixed in the inner loop',
+      'for (let order of orders) { for (let index = 0; index < count; index++) users.filter(user => user.name.startsWith(order.prefix)); }',
+      'filter',
+    ],
+    [
+      'compares a key loosely',
+      'for (let order of orders) users.find(user => user.id == order.userId);',
+    ],
+    [
+      'has the key on the right side',
+      'for (let order of orders) users.find(user => order.userId === user.id);',
+    ],
+    [
+      'reads only its own name',
+      'for (let order of orders) users.find(function hasError(user) { return user.error || user.children.some(hasError); });',
+    ],
+  ])('reports a predicate that %s', async (_name, body, method = 'find') => {
+    await invalid({
+      errors: [{ messageId: 'repeatedArraySearch', data: { method } }],
+      code: `let users = [...source]; ${body}`,
+      filename: 'example.js',
+      output: null,
+    })
   })
 })
 

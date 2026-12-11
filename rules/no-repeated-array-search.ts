@@ -302,31 +302,25 @@ let rule: Rule.RuleModule = {
         case 'ForOfStatement':
           return getArrayKind(node.right) === 'fixed' ? null : node
         default: {
-          if (!isFunction(node) || node.generator) {
+          if (!isFunction(node)) {
             return null
           }
-          let argument: TSESTree.Node = node
-          while (argument.parent && unwrap(argument.parent) === node) {
-            argument = argument.parent
-          }
-          let call = argument.parent
-          if (
-            call?.type !== 'CallExpression' ||
-            call.arguments[0] !== argument ||
-            call.callee.type !== 'MemberExpression'
-          ) {
-            return null
-          }
-          let method = getProperty(call.callee)
-          return (
-              method &&
-                iterationMethods.has(method) &&
-                getArrayKind(call.callee.object) === 'array'
-            ) ?
-              node
-            : null
+          let receiver = getCallbackReceiver(node)
+          return receiver && getArrayKind(receiver) === 'array' ? node : null
         }
       }
+    }
+
+    /**
+     * Recognizes inline callbacks iterating bounded arrays. They run in place,
+     * so an enclosing loop still repeats them.
+     *
+     * @param node - Function enclosing a search.
+     * @returns Whether the function is transparent to enclosing loops.
+     */
+    function isBoundedCallback(node: FunctionNode): boolean {
+      let receiver = getCallbackReceiver(node)
+      return receiver !== null && getArrayKind(receiver) === 'fixed'
     }
 
     /**
@@ -334,33 +328,76 @@ let rule: Rule.RuleModule = {
      *
      * @param call - Array search.
      * @param path - Binding and properties of its receiver.
-     * @returns Whether the same array is searched repeatedly.
+     * @returns The region that searches the same array repeatedly, if any.
      */
-    function repeatsSearch(
+    function findRepetition(
       call: TSESTree.CallExpression,
       path: ArrayPath,
-    ): boolean {
+    ): Repetition | null {
       let ancestor: TSESTree.Node | undefined = call.parent
       while (ancestor) {
         let repetition = getRepetition(ancestor)
         if (repetition && isRepeated(call, repetition)) {
           return (
-            !isFreshBinding(path.variable, repetition) &&
-            !isChanged(path, repetition)
-          )
+              isFreshBinding(path.variable, repetition) ||
+                isChanged(path, repetition)
+            ) ?
+              null
+            : repetition
         }
         if (
-          isFunction(ancestor) ||
+          (isFunction(ancestor) && !isBoundedCallback(ancestor)) ||
           ((ancestor.type === 'PropertyDefinition' ||
             ancestor.type === 'AccessorProperty') &&
             !ancestor.static &&
             getChild(call, ancestor) === ancestor.value)
         ) {
-          return false
+          return null
         }
         ancestor = ancestor.parent
       }
-      return false
+      return null
+    }
+
+    /**
+     * Recognizes inline predicates that depend on the iteration without
+     * matching a key of the item to a value of the iteration, so neither a
+     * precomputed result nor an index can replace the search. Predicate
+     * references and longer bodies are not analyzed. The own name of a function
+     * expression and type references are not values of the iteration.
+     *
+     * @param call - Repeated array search.
+     * @param repetition - Region that repeats the search.
+     * @returns Whether each repetition needs its own scan.
+     */
+    function requiresScan(
+      call: TSESTree.CallExpression,
+      repetition: Repetition,
+    ): boolean {
+      let [argument] = call.arguments
+      let predicate = argument && unwrap(argument)
+      if (!predicate || !isFunction(predicate)) {
+        return false
+      }
+      let condition = getCondition(predicate)
+      if (!condition) {
+        return false
+      }
+      let scope = context.sourceCode.getScope(predicate as Rule.Node)
+      let itemReads = scope.variables.flatMap(variable => variable.references)
+      let iterationReads = scope.through.filter(
+        reference =>
+          reference.resolved !== null &&
+          reference.resolved.scope.block !== scope.block &&
+          !isTypeReference(reference) &&
+          isIterationValue(reference.resolved, repetition),
+      )
+      return (
+        iterationReads.length > 0 &&
+        getLinks(condition).every(
+          link => !isKey(link, itemReads, iterationReads),
+        )
+      )
     }
 
     return {
@@ -375,11 +412,11 @@ let rule: Rule.RuleModule = {
         }
         let receiver = call.callee.object
         let path = getPath(receiver)
-        if (
-          path &&
-          getArrayKind(receiver) === 'array' &&
-          repeatsSearch(call, path)
-        ) {
+        let repetition =
+          path && getArrayKind(receiver) === 'array' ?
+            findRepetition(call, path)
+          : null
+        if (repetition && !requiresScan(call, repetition)) {
           context.report({
             messageId: 'repeatedArraySearch',
             data: { method },
@@ -537,6 +574,34 @@ function isRepeated(
 }
 
 /**
+ * Finds the receiver of a known iteration method that calls a function inline.
+ *
+ * @param node - Possible iteration callback.
+ * @returns The iterated value, or no match for other functions.
+ */
+function getCallbackReceiver(node: FunctionNode): TSESTree.Node | null {
+  if (node.generator) {
+    return null
+  }
+  let argument: TSESTree.Node = node
+  while (argument.parent && unwrap(argument.parent) === node) {
+    argument = argument.parent
+  }
+  let call = argument.parent
+  if (
+    call?.type !== 'CallExpression' ||
+    call.arguments[0] !== argument ||
+    call.callee.type !== 'MemberExpression'
+  ) {
+    return null
+  }
+  let method = getProperty(call.callee)
+  return method !== null && iterationMethods.has(method) ?
+      call.callee.object
+    : null
+}
+
+/**
  * Excludes bindings created or initialized for each repetition.
  *
  * @param variable - Root of the searched array.
@@ -590,6 +655,57 @@ function getAccess(identifier: TSESTree.Identifier): {
 }
 
 /**
+ * Recognizes an equality between a key of the item and a value of the
+ * iteration, which an index by that key can answer.
+ *
+ * @param link - Operand of the top-level conjunction.
+ * @param itemReads - References to the predicate's parameters.
+ * @param iterationReads - References to values of the iteration.
+ * @returns Whether one side comes from the item and the other from the
+ *   iteration.
+ */
+function isKey(
+  link: TSESTree.Node,
+  itemReads: Scope.Reference[],
+  iterationReads: Scope.Reference[],
+): boolean {
+  if (
+    link.type !== 'BinaryExpression' ||
+    (link.operator !== '===' && link.operator !== '==')
+  ) {
+    return false
+  }
+  let left = getOrigin(link.left, itemReads, iterationReads)
+  let right = getOrigin(link.right, itemReads, iterationReads)
+  return left !== null && right !== null && left !== right
+}
+
+/**
+ * Recognizes bindings whose values can differ between repetitions.
+ *
+ * @param variable - Binding read by a predicate.
+ * @param repetition - Region that repeats the search.
+ * @returns Whether the region declares or reassigns the binding.
+ */
+function isIterationValue(
+  variable: Scope.Variable,
+  repetition: Repetition,
+): boolean {
+  return (
+    isFreshBinding(variable, repetition) ||
+    variable.references.some(
+      reference =>
+        reference.isWrite() &&
+        isRepeated(
+          reference.identifier as TSESTree.Identifier,
+          repetition,
+          true,
+        ),
+    )
+  )
+}
+
+/**
  * Removes value-preserving assertions and optional-chain wrappers.
  *
  * @param node - Node possibly wrapped by syntax.
@@ -629,6 +745,57 @@ function getProperty(member: TSESTree.MemberExpression): string | null {
 }
 
 /**
+ * Reads the condition of a predicate whose body is a single expression.
+ *
+ * @param predicate - Inline search callback.
+ * @returns Its returned expression, or no condition for other bodies.
+ */
+function getCondition(predicate: FunctionNode): TSESTree.Expression | null {
+  let { body } = predicate
+  if (body.type !== 'BlockStatement') {
+    return body
+  }
+  let [statement, ...others] = body.body
+  return statement?.type === 'ReturnStatement' && others.length === 0 ?
+      statement.argument
+    : null
+}
+
+/**
+ * Tells whether an expression is computed from the item or from the iteration.
+ *
+ * @param node - Side of a comparison.
+ * @param itemReads - References to the predicate's parameters.
+ * @param iterationReads - References to values of the iteration.
+ * @returns The only source the expression reads, or none for both or neither.
+ */
+function getOrigin(
+  node: TSESTree.Node,
+  itemReads: Scope.Reference[],
+  iterationReads: Scope.Reference[],
+): 'iteration' | 'item' | null {
+  let item = readsAny(node, itemReads)
+  if (item === readsAny(node, iterationReads)) {
+    return null
+  }
+  return item ? 'item' : 'iteration'
+}
+
+/**
+ * Checks whether an expression contains any of the given references.
+ *
+ * @param node - Expression to inspect.
+ * @param references - References to look for.
+ * @returns Whether one of them lies inside the expression.
+ */
+function readsAny(node: TSESTree.Node, references: Scope.Reference[]): boolean {
+  return references.some(reference => {
+    let { range } = reference.identifier as TSESTree.Identifier
+    return range[0] >= node.range[0] && range[1] <= node.range[1]
+  })
+}
+
+/**
  * Locates the direct child of a boundary containing a node.
  *
  * @param node - Descendant to locate.
@@ -644,6 +811,18 @@ function getChild(
     child = child.parent
   }
   return child.parent === boundary ? child : null
+}
+
+/**
+ * Splits a condition into the operands of its top-level conjunction.
+ *
+ * @param condition - Predicate condition.
+ * @returns Conditions that must all hold for an item to match.
+ */
+function getLinks(condition: TSESTree.Node): TSESTree.Node[] {
+  return condition.type === 'LogicalExpression' && condition.operator === '&&' ?
+      [...getLinks(condition.left), ...getLinks(condition.right)]
+    : [condition]
 }
 
 /**
@@ -674,4 +853,14 @@ function isFunction(node: TSESTree.Node): node is FunctionNode {
     node.type === 'FunctionDeclaration' ||
     node.type === 'FunctionExpression'
   )
+}
+
+/**
+ * Recognizes TypeScript references to types, which read no runtime value.
+ *
+ * @param reference - Reference from a predicate.
+ * @returns Whether the parser marks it as a reference to a type only.
+ */
+function isTypeReference(reference: Scope.Reference): boolean {
+  return 'isValueReference' in reference && !reference.isValueReference
 }
