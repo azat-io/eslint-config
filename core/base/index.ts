@@ -2562,6 +2562,10 @@ export function base(config: ConfigOptions): Linter.Config {
        */
       'unicorn/prefer-spread': 'error',
       /**
+       * Prefer `String()` for decimal string conversion of numbers.
+       */
+      'unicorn/prefer-string-coercion': 'error',
+      /**
        * Prefer `String#matchAll()` over `RegExp#exec()` loops.
        */
       'unicorn/prefer-string-match-all': 'error',
