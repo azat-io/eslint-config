@@ -23,6 +23,8 @@ import {
 } from '../../runtime/resolve-runtime-targets'
 import data from '../../runtime/support.json' with { type: 'json' }
 
+const BYTE_ORDER_MARK = '\u{FEFF}'
+
 let table = data.rules as Record<string, RuleSupport>
 
 function project(files: Record<string, string>): string {
@@ -112,7 +114,7 @@ describe('resolveRuntimeTargets', () => {
 
     it('[#3] package.json with a BOM is read', () => {
       let root = project({
-        'package.json': `\u{FEFF}${JSON.stringify({ engines: { node: '>=18' } })}`,
+        'package.json': `${BYTE_ORDER_MARK}${JSON.stringify({ engines: { node: '>=18' } })}`,
       })
       expect(resolveRuntimeTargets({ root }).node?.minimum).toBe('18.0.0')
     })

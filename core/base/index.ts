@@ -1859,6 +1859,10 @@ export function base(config: ConfigOptions): Linter.Config {
        */
       'unicorn/no-loop-iterable-mutation': 'error',
       /**
+       * Require names for numeric escape sequences in strings and JSX.
+       */
+      'unicorn/no-magic-escape-sequences': 'error',
+      /**
        * Disallow misrefactored compound assignments where the target is
        * duplicated in the right-hand side.
        */
