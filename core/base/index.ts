@@ -2421,6 +2421,10 @@ export function base(config: ConfigOptions): Linter.Config {
        */
       'unicorn/prefer-modern-math-apis': 'error',
       /**
+       * Prefer named character references over numeric references.
+       */
+      'unicorn/prefer-named-character-references': 'error',
+      /**
        * Prefer using `String`, `Number`, `BigInt`, `Boolean`, and `Symbol`
        * directly.
        */
