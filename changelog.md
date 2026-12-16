@@ -1,5 +1,28 @@
 # Changelog
 
+## v2.108.0
+
+[compare changes](https://github.com/azat-io/eslint-config/compare/v2.107.0...v2.108.0)
+
+### 🚀 Features
+
+- Ignore unindexable predicates in no-repeated-array-search
+  ([a90fc9b](https://github.com/azat-io/eslint-config/commit/a90fc9b))
+- Skip fixed arrays and use types in no-regexp-in-loop
+  ([88d8a6f](https://github.com/azat-io/eslint-config/commit/88d8a6f))
+- Update eslint plugins
+  ([301f6f1](https://github.com/azat-io/eslint-config/commit/301f6f1))
+- **base:** Add prefer-string-coercion rule
+  ([ad71f18](https://github.com/azat-io/eslint-config/commit/ad71f18))
+- **base:** Add prefer-named-character-references rule
+  ([39d8c20](https://github.com/azat-io/eslint-config/commit/39d8c20))
+- **base:** Add no-magic-escape-sequences rule
+  ([fb33b7b](https://github.com/azat-io/eslint-config/commit/fb33b7b))
+
+### ❤️ Contributors
+
+- Azat S. ([@azat-io](https://github.com/azat-io))
+
 ## v2.107.0
 
 [compare changes](https://github.com/azat-io/eslint-config/compare/v2.106.0...v2.107.0)
