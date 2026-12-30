@@ -823,11 +823,9 @@ function resolvePinnedQueries(
   },
   date: string,
 ): string[] {
-  let stats: browserslist.Stats | undefined
-
   /**
-   * Nested configs share the statistics loaded by previous clauses, just as
-   * they share a context in Browserslist's resolver.
+   * Package statistics apply only to the query that names the package. Queries
+   * with `in my stats` always use the project's own statistics.
    *
    * @param nestedQueries - Queries at this nesting level.
    * @param depth - Nesting level, which stops cycles.
@@ -860,16 +858,19 @@ function resolvePinnedQueries(
           browserslist.defaults
       }
       let text = query.query.replace(negationPattern, '')
+      let stats: browserslist.Stats | undefined
       if (
         query.type === 'popularity_in_config_stats' ||
         query.type === 'cover_config'
       ) {
-        stats =
-          getBrowserslistNode().loadStat(
-            options,
-            query.config!,
-            browserslist.data,
-          ) ?? stats
+        stats = getBrowserslistNode().loadStat(
+          options,
+          query.config!,
+          browserslist.data,
+        )
+        if (!stats) {
+          throw new Error('Custom usage statistics was not provided')
+        }
         text = text.replace(configStatsPattern, ' in my stats')
       }
       let selected =

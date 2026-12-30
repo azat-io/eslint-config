@@ -1167,27 +1167,27 @@ describe('resolveRuntimeTargets', () => {
         { chrome: '121' },
       ],
       [
-        'statistics replaced by another package',
+        'local statistics after several packages',
         [
           'cover 100% in browserslist-config-stats stats and',
           '> 0% in browserslist-config-other-stats stats',
           'not < 40% in my stats',
         ],
-        { chrome: '120' },
+        { chrome: '121' },
       ],
       [
-        'a package without statistics keeps the current statistics',
+        'package statistics after local statistics',
         [
-          'cover 100% in browserslist-config-stats stats and',
-          '> 0% in browserslist-config-empty-stats stats',
-          'not < 40% in my stats',
+          '> 0% in my stats',
+          '> 0% in browserslist-config-other-stats stats',
+          'not < 40% in browserslist-config-other-stats stats',
         ],
-        { chrome: '121' },
+        { chrome: '122' },
       ],
       [
         'local statistics without a package',
         ['> 0% in my stats', 'not < 40% in my stats'],
-        { chrome: '120' },
+        { chrome: '121' },
       ],
     ] satisfies [string, string[], Record<string, string>][])(
       'preserves %s when pinning queries',
@@ -1202,14 +1202,12 @@ describe('resolveRuntimeTargets', () => {
             "module.exports = ['> 40% in my stats and baseline widely available']\n",
           ),
           'node_modules/browserslist-config-other-stats/browserslist-stats.json':
-            JSON.stringify({ chrome: { 120: 90, 121: 10 } }),
+            JSON.stringify({ chrome: { 122: 90, 120: 5, 121: 5 } }),
           'node_modules/browserslist-config-stats/browserslist-stats.json':
-            JSON.stringify({ chrome: { 120: 10, 121: 90 } }),
+            JSON.stringify({ chrome: { 120: 90, 121: 10 } }),
           'browserslist-stats.json': JSON.stringify({
-            chrome: { 120: 90, 121: 10 },
+            chrome: { 120: 10, 121: 90 },
           }),
-          'node_modules/browserslist-config-empty-stats/browserslist-stats.json':
-            'false',
           '.browserslistrc': 'extends browserslist-config-load-stats\n',
           'package.json': '{}',
         })
@@ -1228,7 +1226,7 @@ describe('resolveRuntimeTargets', () => {
               pinnedDate: '2022-01-01',
               root,
             }).browsers,
-          ).toStrictEqual({ chrome: '120' })
+          ).toStrictEqual({ chrome: '121' })
         } finally {
           cwd.mockRestore()
         }
@@ -1244,7 +1242,7 @@ describe('resolveRuntimeTargets', () => {
       let cwd = vi.spyOn(process, 'cwd').mockReturnValue(root)
       let queries = [
         'cover 100% in browserslist-config-stats stats',
-        'not < 40% in my stats',
+        'not < 40% in browserslist-config-stats stats',
       ]
       try {
         expect(browserslist(queries, { path: root })).toStrictEqual([
@@ -1257,13 +1255,46 @@ describe('resolveRuntimeTargets', () => {
             root,
           }).browsers,
         ).toStrictEqual({ chrome: '121' })
+      } finally {
+        cwd.mockRestore()
+      }
+    })
+
+    it.each([
+      ['local statistics', ['> 40% in my stats']],
+      [
+        'local statistics after package statistics',
+        [
+          'cover 100% in browserslist-config-stats stats',
+          'not < 40% in my stats',
+        ],
+      ],
+      [
+        'package statistics',
+        [
+          'cover 100% in browserslist-config-stats stats',
+          '> 0% in browserslist-config-empty-stats stats',
+        ],
+      ],
+    ])('rejects missing %s', (_name, queries) => {
+      let root = project({
+        'node_modules/browserslist-config-stats/browserslist-stats.json':
+          JSON.stringify({ chrome: { 120: 10, 121: 90 } }),
+        'node_modules/browserslist-config-empty-stats/browserslist-stats.json':
+          'false',
+        'package.json': '{}',
+      })
+      let cwd = vi.spyOn(process, 'cwd').mockReturnValue(root)
+      let message = 'Custom usage statistics was not provided'
+      try {
+        expect(() => browserslist(queries, { path: root })).toThrow(message)
         expect(() =>
           resolveRuntimeTargets({
-            targets: { browsers: '> 40% in my stats', node: false },
+            targets: { browsers: queries, node: false },
             pinnedDate: '2022-01-01',
             root,
           }),
-        ).toThrow('Custom usage statistics was not provided')
+        ).toThrow(message)
       } finally {
         cwd.mockRestore()
       }
