@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.109.0
+
+[compare changes](https://github.com/azat-io/eslint-config/compare/v2.108.0...v2.109.0)
+
+### 🚀 Features
+
+- Update eslint plugins
+  ([3595606](https://github.com/azat-io/eslint-config/commit/3595606))
+- **vue:** Add no-dollar-el rule
+  ([918c1a8](https://github.com/azat-io/eslint-config/commit/918c1a8))
+
+### ❤️ Contributors
+
+- Azat S. ([@azat-io](https://github.com/azat-io))
+
 ## v2.108.0
 
 [compare changes](https://github.com/azat-io/eslint-config/compare/v2.107.0...v2.108.0)
