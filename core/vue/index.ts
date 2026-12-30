@@ -255,6 +255,10 @@ export async function vue(config: ConfigOptions): Promise<Linter.Config> {
        */
       'vue/no-deprecated-vue-config-keycodes': 'error',
       /**
+       * Disallow using `$el`.
+       */
+      'vue/no-dollar-el': 'error',
+      /**
        * Disallow duplication of field names.
        */
       'vue/no-dupe-keys': 'error',
