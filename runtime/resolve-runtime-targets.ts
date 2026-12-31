@@ -1083,6 +1083,55 @@ function readBrowserslistConfig(
 }
 
 /**
+ * Maps a browserslist agent to a BCD browser and version.
+ *
+ * @param name - Browserslist agent name.
+ * @param version - Lowest version of the entry.
+ * @returns The BCD browser and version, or `undefined` without data.
+ */
+function mapBrowser(
+  name: string,
+  version: string,
+): { browser: BcdBrowser; version: string } | undefined {
+  let browser = browserslistToBcd.get(name)
+
+  if (browser) {
+    return { version, browser }
+  }
+
+  let downstream = downstreamBrowsers.get(name)
+  if (!downstream) {
+    return undefined
+  }
+
+  if (!downstreamReleases) {
+    /**
+     * Without `suppressWarnings` the package also validates its own dates and
+     * throws on December 31, when adding and subtracting 30 months ends up in
+     * the next year. The returned data is the same either way.
+     */
+    let releases: unknown = getAllVersions({
+      includeDownstreamBrowsers: true,
+      suppressWarnings: true,
+      outputFormat: 'array',
+      includeKaiOS: true,
+    })
+    downstreamReleases =
+      Array.isArray(releases) ? (releases as DownstreamRelease[]) : []
+  }
+
+  let release = downstreamReleases.find(
+    item => item.browser === downstream && item.version === version,
+  )
+  let engineBrowser =
+    release?.engine ? engineToBcd.get(release.engine) : undefined
+
+  return engineBrowser && release?.engine_version ?
+      { version: release.engine_version, browser: engineBrowser }
+    : undefined
+}
+
+/**
  * Reads only the Node.js entries of the project browserslist config. Used when
  * browsers are given explicitly but Node.js is detected automatically.
  *
@@ -1263,49 +1312,6 @@ function warnAboutAncestorConfig(
   result.warnings.push(
     `browsers for ${nearest.file} come from ancestor config ${file}${enginesNote}`,
   )
-}
-
-/**
- * Maps a browserslist agent to a BCD browser and version.
- *
- * @param name - Browserslist agent name.
- * @param version - Lowest version of the entry.
- * @returns The BCD browser and version, or `undefined` without data.
- */
-function mapBrowser(
-  name: string,
-  version: string,
-): { browser: BcdBrowser; version: string } | undefined {
-  let browser = browserslistToBcd.get(name)
-
-  if (browser) {
-    return { version, browser }
-  }
-
-  let downstream = downstreamBrowsers.get(name)
-  if (!downstream) {
-    return undefined
-  }
-
-  if (!downstreamReleases) {
-    let releases: unknown = getAllVersions({
-      includeDownstreamBrowsers: true,
-      outputFormat: 'array',
-      includeKaiOS: true,
-    })
-    downstreamReleases =
-      Array.isArray(releases) ? (releases as DownstreamRelease[]) : []
-  }
-
-  let release = downstreamReleases.find(
-    item => item.browser === downstream && item.version === version,
-  )
-  let engineBrowser =
-    release?.engine ? engineToBcd.get(release.engine) : undefined
-
-  return engineBrowser && release?.engine_version ?
-      { version: release.engine_version, browser: engineBrowser }
-    : undefined
 }
 
 /**

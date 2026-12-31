@@ -1633,6 +1633,29 @@ describe('resolveRuntimeTargets', () => {
       },
     )
 
+    it('resolves downstream browsers on December 31', async () => {
+      vi.resetModules()
+      vi.useFakeTimers({
+        now: new Date('2027-12-31T12:00:00Z'),
+        toFake: ['Date'],
+      })
+      try {
+        let { resolveRuntimeTargets: resolveOnLastDayOfYear } =
+          await import('../../runtime/resolve-runtime-targets')
+        let targets = resolveOnLastDayOfYear({
+          targets: { browsers: 'and_uc 15.5', node: false },
+          root: project({ 'package.json': '{}' }),
+        })
+        expect(Object.entries(targets.browsers ?? {})).toStrictEqual([
+          ['chrome_android', '100'],
+        ])
+        expect(targets.unknown).toStrictEqual([])
+      } finally {
+        vi.useRealTimers()
+        vi.resetModules()
+      }
+    })
+
     it('treats downstream releases missing from baseline data as unknown', async () => {
       vi.resetModules()
       vi.doMock('baseline-browser-mapping', () => ({
