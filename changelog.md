@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.109.1
+
+[compare changes](https://github.com/azat-io/eslint-config/compare/v2.109.0...v2.109.1)
+
+### 🐞 Bug Fixes
+
+- Prevent crash when resolving browsers on december 31
+  ([316c729](https://github.com/azat-io/eslint-config/commit/316c729))
+
+### ❤️ Contributors
+
+- Azat S. ([@azat-io](https://github.com/azat-io))
+
 ## v2.109.0
 
 [compare changes](https://github.com/azat-io/eslint-config/compare/v2.108.0...v2.109.0)
